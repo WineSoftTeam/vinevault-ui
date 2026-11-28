@@ -32,7 +32,7 @@ export class InventoryFileDownloadService {
   download(response: HttpResponse<Blob>, fallback: string): void { downloadInventoryFile(response, fallback); }
 }
 
-export async function inventoryExportError(error: unknown): Promise<string> {
+export async function inventoryExportError(error: unknown, planMessage = 'Requiere Pro en este espacio.'): Promise<string> {
   const status = error instanceof HttpErrorResponse ? error.status : 0;
   const fallbacks: Record<number, string> = {
     403: 'No tienes acceso para exportar este espacio o cava.',
@@ -46,7 +46,7 @@ export async function inventoryExportError(error: unknown): Promise<string> {
     try { payload = JSON.parse(await payload.text()); } catch { payload = null; }
   }
   const structured = apiErrorDetail(new HttpErrorResponse({ status, error: payload }));
-  if (structured?.code === 'PLAN_FEATURE_UNAVAILABLE') return `Requiere Pro en este espacio. ${structured.message}`;
+  if (structured?.code === 'PLAN_FEATURE_UNAVAILABLE') return `${planMessage} ${structured.message}`;
   const fallback = fallbacks[status] ?? 'No se pudo descargar el inventario. Comprueba la conexión e inténtalo de nuevo.';
   const detail = extractApiErrorMessage({ error: payload }, '');
   return detail ? `${fallback} ${detail}` : fallback;

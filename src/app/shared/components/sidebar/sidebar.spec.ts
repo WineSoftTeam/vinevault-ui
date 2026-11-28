@@ -17,7 +17,7 @@ describe('Sidebar', () => {
     await TestBed.configureTestingModule({
       imports: [SidebarComponent],
       providers: [
-        provideRouter(['overview', 'inventory', 'devices', 'alerts', 'profile'].map(path => ({ path, component: SidebarComponent }))),
+        provideRouter(['overview', 'analytics', 'inventory', 'devices', 'alerts', 'profile'].map(path => ({ path, component: SidebarComponent }))),
         { provide: LogoutUseCase, useValue: { execute: vi.fn(() => of(void 0)) } },
       ],
     }).compileComponents();
@@ -34,16 +34,16 @@ describe('Sidebar', () => {
 
   it('retains navigation destinations with Spanish default labels', () => {
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelectorAll('.nav-item').length).toBe(4);
+    expect(element.querySelectorAll('.nav-item').length).toBe(5);
     expect(element.querySelectorAll('a[href="/subscription"]').length).toBe(0);
-    expect(Array.from(element.querySelectorAll('.nav-item')).map((link) => link.getAttribute('aria-label'))).toEqual(["Resumen", "Inventario", "Dispositivos", "Alertas"]);
-    expect(Array.from(element.querySelectorAll('.nav-item')).map(link => link.getAttribute('href'))).toEqual(['/overview', '/inventory', '/devices', '/alerts']);
-    expect(Array.from(element.querySelectorAll('.nav-icon')).map(icon => icon.textContent?.trim())).toEqual(['dashboard', 'inventory', 'sensors', 'notifications_active']);
+    expect(Array.from(element.querySelectorAll('.nav-item')).map((link) => link.getAttribute('aria-label'))).toEqual(["Resumen", "Analítica", "Inventario", "Dispositivos", "Alertas"]);
+    expect(Array.from(element.querySelectorAll('.nav-item')).map(link => link.getAttribute('href'))).toEqual(['/overview', '/analytics', '/inventory', '/devices', '/alerts']);
+    expect(Array.from(element.querySelectorAll('.nav-icon')).map(icon => icon.textContent?.trim())).toEqual(['dashboard', 'insights', 'inventory', 'sensors', 'notifications_active']);
     expect(element.querySelector('a[href="/cavas"]')).toBeNull();
     expect(element.textContent).not.toContain('Wine cellars');
   });
 
-  for (const path of ['overview', 'inventory', 'devices', 'alerts']) {
+  for (const path of ['overview', 'analytics', 'inventory', 'devices', 'alerts']) {
     it(`retains the active class and aria-current on /${path}`, async () => {
       await TestBed.inject(Router).navigateByUrl(`/${path}`);
       await fixture.whenStable();
@@ -97,7 +97,7 @@ describe('Sidebar', () => {
       link.focus();
       expect(document.activeElement).toBe(link);
     }
-    expect(links[1].getAttribute('aria-label')).toBe("Inventario");
+    expect(links[1].getAttribute('aria-label')).toBe("Analítica");
     expect(links.at(-1)?.closest('nav')?.nextElementSibling?.classList.contains('sidebar-footer')).toBe(true);
   });
 
@@ -108,7 +108,7 @@ describe('Sidebar', () => {
     TestBed.inject(WorkspaceScopeService).activate({ ...ownerAccess, id: { value: 'space-1' }, name: 'Home' });
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('.plan-status')).toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('.nav-item')).toHaveLength(4);
+    expect(fixture.nativeElement.querySelectorAll('.nav-item')).toHaveLength(5);
     expect(fixture.nativeElement.querySelectorAll('.sidebar-footer a')).toHaveLength(1);
   });
 

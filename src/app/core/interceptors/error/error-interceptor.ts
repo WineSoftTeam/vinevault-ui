@@ -20,7 +20,7 @@ export class ErrorInterceptor implements HttpInterceptor {
           // Billing denials are business errors, not revoked membership or a dead session.
           if (error.status !== 401 && cleanUrl.startsWith(apiUrl('/api/v1/subscriptions/'))) return throwError(() => error);
           // An optional export denial is shown locally; it must not dismiss the error dialog by resetting context.
-          if (error.status === 403 && req.method === 'GET' && cleanUrl === apiUrl(API_CONFIG.endpoints.exportInventory)) return throwError(() => error);
+          if (error.status === 403 && req.method === 'GET' && [API_CONFIG.endpoints.exportInventory, API_CONFIG.endpoints.analyticsExport].some(path => cleanUrl === apiUrl(path))) return throwError(() => error);
           // This permission denial belongs to the optional AI assistant, not space membership.
           if (error.status === 403 && req.method === 'POST' && [API_CONFIG.endpoints.autocompleteWine, API_CONFIG.endpoints.assistantChat].some(path => cleanUrl === apiUrl(path))) return throwError(() => error);
 

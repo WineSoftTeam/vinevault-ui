@@ -39,6 +39,9 @@ describe('Login', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('h1')?.textContent).toBe("Iniciar sesión en VineVault");
     expect(element.querySelector('input[autocomplete="username"]')).toBeTruthy();
+    expect(element.querySelector('input[type="email"]')).toBeTruthy();
+    expect(element.textContent).toContain('Correo electrónico');
+    expect(element.textContent).not.toContain('Nombre de usuario');
     expect(element.querySelector('input[autocomplete="current-password"]')).toBeTruthy();
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/onboarding/intent');
   });
@@ -59,7 +62,7 @@ describe('Login', () => {
   it('keeps login disabled until valid and during authentication', async () => {
     const submit = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
-    component.loginForm.setValue({ username: 'cellar-owner', password: 'secret123' });
+    component.loginForm.setValue({ username: 'owner@example.com', password: 'secret123' });
     await fixture.whenStable();
     expect(submit.disabled).toBe(false);
 
@@ -75,6 +78,18 @@ describe('Login', () => {
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Invalid credentials');
+  });
+
+  it('requires a valid email and sends it using the API username parameter', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    component.loginForm.setValue({ username: 'cellar-owner', password: 'secret123' });
+    expect(component.loginForm.get('username')?.hasError('email')).toBe(true);
+    component.onSubmit();
+    expect(TestBed.inject(LoginUseCase).execute).not.toHaveBeenCalled();
+
+    component.loginForm.setValue({ username: 'owner@example.com', password: 'secret123' });
+    component.onSubmit();
+    expect(TestBed.inject(LoginUseCase).execute).toHaveBeenCalledExactlyOnceWith({ username: 'owner@example.com', password: 'secret123' });
   });
 
   it('resumes a previously registered account straight into inventory without another registration', () => {
