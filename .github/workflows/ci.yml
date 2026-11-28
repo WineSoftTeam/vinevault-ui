@@ -1,0 +1,33 @@
+name: UI CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Public build-time configuration only; no backend credentials belong here.
+      API_BASE_URL: https://api.example.invalid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Check translations
+        run: npm run i18n:check
+      - name: Run unit tests
+        run: npm test -- --watch=false
+      - name: Build production bundle
+        run: npm run build
