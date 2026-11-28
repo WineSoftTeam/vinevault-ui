@@ -21,11 +21,11 @@
       <div *ngIf="errorMessage" class="error-message mb-5 rounded-xl border border-[#DB8998]/30 bg-[#6B1D2F]/20 p-3 text-sm text-[#FFC0CA]" role="alert">{{ errorMessage | t }}</div>
 
       <mat-form-field appearance="outline" class="form-field">
-        <mat-label>{{ 'Username' | t }}</mat-label>
-        <input matInput type="text" formControlName="username" [attr.placeholder]="'Enter your username' | t" autocomplete="username" autocapitalize="none" spellcheck="false" />
-        <mat-icon matPrefix aria-hidden="true">person_outline</mat-icon>
-        <mat-error *ngIf="loginForm.get('username')?.hasError('required')">{{ 'Username is required' | t }}</mat-error>
-        <mat-error *ngIf="loginForm.get('username')?.hasError('minlength')">{{ 'Username must be at least 3 characters' | t }}</mat-error>
+        <mat-label>{{ 'Correo electrónico' | t }}</mat-label>
+        <input matInput type="email" formControlName="username" placeholder="you@example.com" autocomplete="username" autocapitalize="none" spellcheck="false" />
+        <mat-icon matPrefix aria-hidden="true">mail_outline</mat-icon>
+        <mat-error *ngIf="loginForm.get('username')?.hasError('required')">{{ 'Email is required' | t }}</mat-error>
+        <mat-error *ngIf="loginForm.get('username')?.hasError('email')">{{ 'Invalid email format' | t }}</mat-error>
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="form-field">
