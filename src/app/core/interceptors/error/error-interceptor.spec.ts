@@ -89,11 +89,12 @@ describe('Session and space access errors', () => {
     http.expectNone(`${base}/api/v1/user/context`);
   });
 
+  for (const endpoint of [API_CONFIG.endpoints.exportInventory, API_CONFIG.endpoints.analyticsExport]) {
   for (const status of [403, 401]) {
-    it(`handles an inventory export Blob error ${status} without mistaking it for a downloadable file`, () => {
+    it(`handles an export Blob error ${status} for ${endpoint} without mistaking it for a downloadable file`, () => {
       const previous = workspace.selection();
       const signal = TestBed.inject(WorkspaceScopeService).signal;
-      const url = base + API_CONFIG.endpoints.exportInventory;
+      const url = base + endpoint;
       TestBed.inject(HttpClient).get(url, { responseType: 'blob' }).subscribe({ error: () => {} });
       http.expectOne(url).flush(new Blob(['{"detail":"Sin acceso"}'], { type: 'application/json' }), { status, statusText: status === 403 ? 'Forbidden' : 'Unauthorized' });
       if (status === 403) {
@@ -106,6 +107,7 @@ describe('Session and space access errors', () => {
         expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/login']);
       }
     });
+  }
   }
 
   for (const endpoint of [API_CONFIG.endpoints.autocompleteWine, API_CONFIG.endpoints.assistantChat]) {

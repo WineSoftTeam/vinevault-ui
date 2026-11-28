@@ -5,6 +5,7 @@ import { AuthGuard } from './core/guards/auth/auth-guard';
 import { LoginComponent } from './iam/presentation/pages/login/login';
 import { RegisterComponent } from './iam/presentation/pages/register/register';
 import { Overview } from './analytics/interfaces/pages/overview/overview';
+import { AnalyticsPage } from './analytics/interfaces/pages/analytics-page/analytics-page';
 import { SpaceDevicesPageComponent } from './device/interfaces/pages/space-devices-page/space-devices-page.component';
 import { AlertsPageComponent } from './alerts/interfaces/pages/alerts-page/alerts-page.component';
 import { CavasPageComponent } from './cava/interfaces/pages/cavas-page/cavas-page.component';
@@ -30,6 +31,7 @@ export const routes: Routes = [
     component: Overview,
     canActivate: [AuthGuard, workspaceGuard]
   },
+  { path: 'analytics', component: AnalyticsPage, canActivate: [AuthGuard, workspaceGuard] },
   {
     path: 'devices',
     component: SpaceDevicesPageComponent,

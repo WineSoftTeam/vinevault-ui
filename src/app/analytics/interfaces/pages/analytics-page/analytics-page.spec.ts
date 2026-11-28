@@ -1,0 +1,129 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Component, input, output, signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+import { AnalyticsPage } from './analytics-page';
+import { AnalyticsApiService } from '../../../infrastructure/analytics-api.service';
+import { AnalyticsResponse, EnvironmentalPoint, EnvironmentalReport } from '../../../domain/analytics';
+import { WorkspaceContextService, WorkspaceSelection } from '../../../../shared/services/workspace-context.service';
+import { WorkspaceAccessService } from '../../../../shared/services/workspace-access.service';
+import { HeaderComponent } from '../../../../shared/components/header/header';
+import { SidebarComponent } from '../../../../shared/components/sidebar/sidebar';
+import { InventoryFileDownloadService } from '../../../../inventory/interfaces/services/inventory-file-download';
+import { ownerAccess } from '../../../../shared/testing/workspace.fixtures';
+import { LocalizedDatePipe, TranslatePipe } from '../../../../core/i18n/i18n.module';
+import { I18nService } from '../../../../core/i18n/i18n.service';
+
+@Component({ selector: 'app-header', template: '' })
+class HeaderStub { showWorkspaceSwitcher = input(false); isSidebarOpen = input(false); sidebarToggleRequested = output(); }
+@Component({ selector: 'app-sidebar', template: '' })
+class SidebarStub { isOpen = input(false); closeRequested = output(); }
+
+const space = { ...ownerAccess, id: { value: 'space-1' }, name: 'Home' };
+const cellar = { id: { value: 'cellar-1' }, spaceId: space.id, name: 'Principal' };
+const thresholds = { min_temp: 12, max_temp: 18, min_humidity: null, max_humidity: null };
+const point = (device_id = 'device-1', cellar_id: string | null = 'cellar-1'): EnvironmentalPoint => ({ device_id, cellar_id, timestamp: '2026-11-27T12:00:00Z', temperature: 0, humidity: null, is_out_of_bounds: null, reason: null, thresholds: null });
+function history(): EnvironmentalReport {
+  return { space_id: space.id.value, cellar_id: null, start: '2026-11-27T00:00:00Z', end: '2026-11-28T00:00:00Z',
+    sampling_mode: 'events_deadband_heartbeat', statistics_basis: 'stored_points_not_time_weighted', legacy_points_have_unknown_thresholds: true,
+    thresholds: null, thresholds_scope: 'per_sensor', points: [point()], points_truncated: true, sensors_truncated: true, incidents_truncated: true,
+    active_incidents: [], sensors: [{ device_id: 'device-1', cellar_id: null, thresholds, temperature: 0, humidity: null,
+      last_reading_at: '2026-11-27T23:00:00Z', last_communication_at: '2026-11-28T00:00:00Z', is_stale: true, is_online: true, is_out_of_bounds: null }],
+    summary: { temperature: { min: 0, max: 20, avg: 10 }, humidity: { min: null, max: null, avg: null }, total_points: 9000,
+      total_incidents: 50, active_incidents_count: 25, unmonitored_cellars: 2, last_reading_at: null, is_stale: true } };
+}
+function response(): AnalyticsResponse {
+  return { environment: history(), inventory: { space_id: 'space-1', cellar_id: null, as_of: '2026-11-28T00:00:00Z',
+    total_references: 120, total_bottles: 0, estimated_total_value: '0.00', currency: null, price_basis: 'purchase_price',
+    bottles_without_price: 0, references_without_price: 1, valuation_is_partial: true, references_without_recorded_exits: 100,
+    movement_coverage: 'recorded_exits_only', rotation_window_days: 30, default_low_stock_threshold: 3, replenishment_rule: '',
+    by_type: [{ value: null, total_references: 120, total_bottles: 0 }], by_country: [], distributions_truncated: true,
+    stagnant: [], stagnant_total: 30, replenishment: [], replenishment_total: 40, lists_truncated: true } };
+}
+
+describe('Analytics page', () => {
+  let fixture: ComponentFixture<AnalyticsPage>;
+  let page: AnalyticsPage;
+  let selection: ReturnType<typeof signal<WorkspaceSelection>>;
+  let changes: BehaviorSubject<WorkspaceSelection>;
+  const api = { inventory: vi.fn(), history: vi.fn(), export: vi.fn() };
+  const access = { can: vi.fn(), hasFeature: vi.fn() };
+  const download = { download: vi.fn() };
+  beforeEach(async () => {
+    selection = signal<WorkspaceSelection>({ space, cellar }); changes = new BehaviorSubject(selection());
+    api.inventory.mockReset().mockReturnValue(of(response())); api.history.mockReset().mockReturnValue(of(history())); api.export.mockReset().mockReturnValue(new Subject());
+    access.can.mockReset().mockReturnValue(true); access.hasFeature.mockReset().mockReturnValue(true); download.download.mockReset();
+    await TestBed.configureTestingModule({ imports: [AnalyticsPage], providers: [provideRouter([]),
+      { provide: AnalyticsApiService, useValue: api }, { provide: WorkspaceAccessService, useValue: access },
+      { provide: InventoryFileDownloadService, useValue: download },
+      { provide: WorkspaceContextService, useValue: { selection, selectionChanges: changes.asObservable(), cellars: signal([cellar]), loading: signal(false), error: signal(''), ensureLoaded: vi.fn() } },
+    ] }).overrideComponent(AnalyticsPage, { remove: { imports: [HeaderComponent, SidebarComponent] }, add: { imports: [HeaderStub, SidebarStub, TranslatePipe, LocalizedDatePipe] } }).compileComponents();
+    fixture = TestBed.createComponent(AnalyticsPage); page = fixture.componentInstance; fixture.detectChanges();
+  });
+  const text = () => (fixture.nativeElement as HTMLElement).textContent!;
+  it('loads deterministic analytics on Free without requiring an AI feature', () => {
+    expect(api.inventory).toHaveBeenCalledWith({ spaceId: 'space-1' });
+    expect(api.history).toHaveBeenCalledWith({ spaceId: 'space-1' }, { period: '7d' });
+    expect(access.hasFeature).not.toHaveBeenCalledWith('stock_analysis');
+  });
+  it('localizes analytics and dates into English without changing server data', () => {
+    const i18n = TestBed.inject(I18nService); i18n.setLanguage('en'); fixture.detectChanges();
+    expect(text()).toContain('Analytics'); expect(text()).toContain('Current inventory');
+    expect(text()).toContain('Partial valuation'); expect(text()).not.toContain('Valoración parcial');
+    i18n.setLanguage('es');
+  });
+  it('shows server aggregates, zero value, null metrics and incomplete coverage explicitly', () => {
+    expect(page.history()?.summary.total_points).toBe(9000); expect(page.inventory()?.stagnant_total).toBe(30);
+    for (const fragment of ['0.00', 'Valoración parcial', 'Moneda no informada', 'Respuesta parcial', 'Distribuciones parciales', 'Listas parciales', 'Sin cava asignada', 'Lectura antigua o ausente', 'Comparación con límites no disponible', '— %']) expect(text()).toContain(fragment);
+    expect(text()).not.toContain('S/');
+  });
+  it('switches to the selected cellar without changing global workspace selection', () => {
+    page.scopeMode = 'cellar'; page.refresh();
+    expect(api.inventory).toHaveBeenLastCalledWith({ spaceId: 'space-1', cellarId: 'cellar-1' });
+    expect(selection().cellar).toBe(cellar);
+  });
+  it('fails closed on mismatched cellar links and missing read permission', () => {
+    page.scopeMode = 'cellar'; selection.set({ space, cellar: { ...cellar, spaceId: { value: 'other' } } });
+    api.inventory.mockClear(); page.refresh(); expect(api.inventory).not.toHaveBeenCalled(); expect(page.inventory()).toBeNull();
+    access.can.mockReturnValue(false); page.scopeMode = 'space'; page.refresh(); expect(api.inventory).not.toHaveBeenCalled();
+  });
+  it('reloads only history for presets and rejects invalid custom ranges locally', () => {
+    const inventoryCalls = api.inventory.mock.calls.length;
+    page.period = '24h'; page.changePeriod(); expect(api.history).toHaveBeenLastCalledWith({ spaceId: 'space-1' }, { period: '24h' });
+    page.period = 'custom'; page.changePeriod(); const count = api.history.mock.calls.length;
+    page.customStart = 'invalid'; page.applyCustomRange(); expect(api.history).toHaveBeenCalledTimes(count); expect(page.rangeError()).not.toBe('');
+    page.customStart = '2026-01-01T00:00'; page.customEnd = '2026-01-02T00:00'; page.applyCustomRange();
+    expect(api.history.mock.lastCall?.[1].start).toMatch(/Z$/); expect(api.inventory).toHaveBeenCalledTimes(inventoryCalls);
+  });
+  it('keeps historical series separate by both device and original cellar', () => {
+    api.history.mockReturnValue(of({ ...history(), points: [point(), point('device-2'), point('device-1', 'old-cellar'), point('device-1', null)] }));
+    page.loadHistory(); expect(page.series()).toHaveLength(4); expect(page.series().every(s => s.points.length === 1)).toBe(true);
+  });
+  it('keeps independent inventory and history errors', () => {
+    api.history.mockReturnValue(throwError(() => new Error('offline'))); page.refresh();
+    expect(page.inventory()).not.toBeNull(); expect(page.historyError()).not.toBe(''); expect(page.historyLoading()).toBe(false);
+    api.history.mockReturnValue(of(history())); api.inventory.mockReturnValue(throwError(() => new Error())); page.refresh();
+    expect(page.history()).not.toBeNull(); expect(page.inventoryError()).not.toBe('');
+  });
+  it('cancels late responses and exports when workspace changes', () => {
+    const late = new Subject<AnalyticsResponse>(); api.inventory.mockReturnValue(new Subject<AnalyticsResponse>()).mockReturnValueOnce(late); page.refresh(); page.exportCsv();
+    selection.set({ space: { ...space, id: { value: 'space-2' } }, cellar: null }); changes.next(selection());
+    expect(page.exporting()).toBe(false); late.next(response()); expect(page.inventory()?.space_id).not.toBe('space-1');
+    fixture.destroy(); expect(late.observed).toBe(false);
+  });
+  it('prevents duplicate export and uses the shared download boundary', () => {
+    const result = new Subject<HttpResponse<Blob>>(); api.export.mockReturnValue(result);
+    page.exportCsv(); page.exportCsv(); expect(api.export).toHaveBeenCalledTimes(1);
+    const file = new HttpResponse({ body: new Blob(['csv']) }); result.next(file); result.complete();
+    expect(download.download).toHaveBeenCalledWith(file, 'vinevault-analytics.csv'); expect(page.exporting()).toBe(false);
+  });
+  it('checks export capability inside the handler', () => {
+    access.hasFeature.mockReturnValue(false); page.exportCsv(); expect(api.export).not.toHaveBeenCalled();
+  });
+  it('decodes oversized Blob errors without downloading an error file', async () => {
+    api.export.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 413, error: new Blob(['{}']) })));
+    page.exportCsv(); await fixture.whenStable(); expect(page.exportError()).toContain('demasiado grande'); expect(download.download).not.toHaveBeenCalled();
+  });
+});
