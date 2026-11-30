@@ -20,5 +20,9 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; } .con
 ul { list-style: none; padding: 0; margin: 0; } li { padding: 12px 0; border-bottom: 1px solid #293640; } li:last-child { border-bottom: none; }
 .distribution li { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 13px; } meter { grid-column: 1 / -1; width: 100%; height: 7px; accent-color: #d4af37; }
 a { color: #e7ce81; text-underline-offset: 3px; } .chart-card { margin: 16px 0; }
+.analysis-card { margin-top: 32px; } .analysis-card h2 { margin-top: 0; }
+.analysis-card textarea { background: #17212a; color: #f0f6fc; border: 1px solid #3c4853; border-radius: 9px; padding: 12px; font: inherit; resize: vertical; }
+.analysis-card button { margin-top: 12px; } .analysis-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+.analysis-card textarea:focus-visible { outline: 2px solid #d4af37; outline-offset: 3px; }
 @media (max-width: 900px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .kpi-grid, .two-columns { grid-template-columns: minmax(0, 1fr); } .actions { width: 100%; } .actions button { flex: 1; } .distribution li { grid-template-columns: minmax(0, 1fr); } .analytics-container { padding-top: 20px; } }

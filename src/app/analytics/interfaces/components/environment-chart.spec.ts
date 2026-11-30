@@ -28,4 +28,19 @@ describe('Discrete environmental charts', () => {
     expect(chart.dots[0].outside).toBe(false);
     chart.metric = 'temperature'; chart.ngOnChanges(); expect(chart.dots[0].outside).toBe(true);
   });
+  it('sorts samples, includes limits in scale and draws measurement and threshold lines', () => {
+    const chart = new EnvironmentChart();
+    const thresholds = { min_temp: 12, max_temp: 18, min_humidity: null, max_humidity: null };
+    chart.points = [{ ...point(15), timestamp: '2026-11-27T14:00:00Z', thresholds }, { ...point(14), thresholds }];
+    chart.start = '2026-11-27T00:00:00Z'; chart.end = '2026-11-28T00:00:00Z'; chart.ngOnChanges();
+    expect(chart.minimum).toBe(12); expect(chart.maximum).toBe(18);
+    expect(chart.dots.map(d => d.value)).toEqual([14, 15]); expect(chart.measurementPath).toContain('L');
+    expect(chart.lowPath).not.toBe(''); expect(chart.highPath).not.toBe('');
+  });
+  it('breaks lines at missing measurements and never invents unknown thresholds', () => {
+    const chart = new EnvironmentChart();
+    chart.points = [point(12), { ...point(null), timestamp: '2026-11-27T13:00:00Z' }, { ...point(15), timestamp: '2026-11-27T14:00:00Z' }];
+    chart.start = '2026-11-27T00:00:00Z'; chart.end = '2026-11-28T00:00:00Z'; chart.ngOnChanges();
+    expect(chart.measurementPath).not.toContain('L'); expect(chart.lowPath).toBe(''); expect(chart.highPath).toBe('');
+  });
 });

@@ -1,5 +1,7 @@
 # VinevaultUi
 
+CI, entornos, publicación segura en Netlify, smoke check y rollback: [DEVOPS.md](DEVOPS.md).
+
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.14.
 
 ## Development server
@@ -28,10 +30,11 @@ ng generate --help
 
 ## Building
 
-To build the project run:
+To build the project, set the public backend URL and run (PowerShell):
 
 ```bash
-ng build
+$env:API_BASE_URL='https://vinevault-core.onrender.com'
+npm run build
 ```
 
 This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
@@ -41,18 +44,12 @@ This will compile your project and store the build artifacts in the `dist/` dire
 To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
 
 ```bash
-ng test
+npm test -- --watch=false
 ```
 
 ## Running end-to-end tests
 
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+No e2e target is configured. For a lightweight availability check after deployment, set `FRONTEND_URL` and run `npm run smoke` (see [DEVOPS.md](DEVOPS.md)); this does not replace authenticated browser tests.
 
 ## Additional Resources
 
