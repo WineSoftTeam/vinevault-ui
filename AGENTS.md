@@ -7,7 +7,7 @@
 - `npm run build` defaults to production and runs the environment generator via `prebuild`. Direct `ng build` bypasses that hook.
 - Run tests through Angular CLI, not standalone Vitest: `npm test -- --watch=false`. The configured runner is Vitest with jsdom; no browser is required by default.
 - Focus a file with `npm test -- --watch=false --include=src/app/app.spec.ts`, or names with `npm test -- --watch=false --filter="suite or test name"` (a regular expression).
-- No lint, standalone typecheck, or e2e target is configured; the README's `ng e2e` example is boilerplate. Use the Angular build for compiler/template validation.
+- No lint, standalone typecheck, or e2e target is configured. Use the Angular build for compiler/template validation. CI uploads JUnit; its independent security job runs `python scripts/security_check.py` (Python 3.11, stdlib only) and blocking `npm audit --package-lock-only --omit=dev --audit-level=high`. Require both jobs in branch rules. PR card or explicit internal-maintenance justification is mandatory; see DEVOPS.md.
 
 ## Environment and deployment
 
@@ -23,6 +23,7 @@
 - Feature layering varies: inventory/device use `domain`, `application/internal`, `infrastructure`, and `interfaces`; IAM uses `domain`, `data`, and `presentation`. Follow the affected feature rather than imposing one layout across all features.
 - Inventory HTTP resources are mapped to domain data through `interfaces/rest/transform`; keep API payload adaptation at that boundary.
 - Authentication headers are centralized in `core/interceptors/auth/auth-interceptor.ts`. IAM login deliberately sends URL-encoded `username`/`password`, not JSON (`iam/data/repositories/auth-repository/auth-repository.ts`).
+- The auth interceptor only adds the stored JWT to the exact configured backend origin under `/api/v1`, or explicit internal API-relative paths; it rejects third-party origins, credentials, ambiguous URL forms and non-API paths. Keep destination-boundary regression tests when changing URL handling.
 - Tailwind v4 loads through `@tailwindcss/postcss` and `@import 'tailwindcss'` in `src/styles.css`; there is no Tailwind JS config. Material overlays live outside component hosts: style their `panelClass` in `src/styles.css`, not via unscoped Material overrides.
 - Authenticated pages opt into `shared/styles/authenticated-shell.css` with `page-layout authenticated-shell`: viewport height, fixed-height Topbar, stretched sidebar, and scrolling only in the direct `page-body > main`. Do not restore document scrolling with mobile `height: auto`/`overflow: visible` overrides. Wide tables scroll in their own wrappers; short sidebars scroll the nav links, not the logout footer.
 
