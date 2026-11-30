@@ -1,5 +1,9 @@
 # DevOps · VineVault UI
 
+## Estado de cierre operacional
+
+Comprobación 2026-11-30 UTC: Netlify `/`, `/analytics` y JS pasaron el smoke; el bundle apunta al origen HTTPS esperado de Core. Se repitieron 683 pruebas UI y 7 de scripts. La API pública GitHub reportó `protected=false` en `main`/`develop`; faltan promover commits locales, registrar SHA/IDs de deploy, aprobación y pruebas autenticadas en navegador real. **No declarar cierre final.** Evidencia consolidada en el repo `vinevault-core`, archivo `docs/operational-closeout-20261130.md`, con hallazgos Render, ensayo sintético de recuperación y checklist/tablero. No se certificó RPO/RTO productivo.
+
 ## CI y comprobaciones locales
 
 GitHub Actions (`.github/workflows/ci.yml`) corre en PR y push a `main`/`develop`, con permisos de lectura, timeout y cancelación de ejecuciones obsoletas de la misma referencia. Usa Node 22, npm 11.13.0 y caché de npm (no `node_modules`), instala con `npm ci` y ejecuta:

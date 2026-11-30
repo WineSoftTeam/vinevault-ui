@@ -22,6 +22,12 @@ credentials*.json
 .secrets/
 *.p12
 *.pfx
+backups/
+*.dump
+*.backup
+*.sql
+*.sql.gz
+*.sql.zip
 
 # IDEs and editors
 .idea/
