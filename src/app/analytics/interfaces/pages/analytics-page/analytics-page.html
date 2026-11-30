@@ -8,7 +8,7 @@
           <div><p class="eyebrow">VineVault</p><h1>{{ 'Analítica' | t }}</h1><p>{{ workspace.selection().space?.name }}</p></div>
           <div class="actions">
             <button type="button" (click)="workspace.error() ? workspace.refresh() : refresh()" [disabled]="inventoryLoading() || historyLoading() || workspace.loading()">{{ 'Actualizar analítica' | t }}</button>
-            <button type="button" (click)="exportCsv()" [disabled]="!scope || exporting() || !access.hasFeature('excel_export')">{{ (exporting() ? 'Descargando CSV…' : 'Descargar CSV') | t }}</button>
+            <button type="button" (click)="exportCsv()" [disabled]="!scope || exporting() || !access.hasFeature('excel_export')">{{ (exporting() ? 'Descargando CSV…' : 'Exportar CSV') | t }}</button>
           </div>
         </header>
         <p class="error" role="alert" *ngIf="workspace.error()">{{ workspace.error() | t }}</p>
@@ -29,11 +29,11 @@
           <ng-container *ngIf="inventory() as inv">
             <p class="muted">{{ 'Corte del inventario' | t }}: {{ inv.as_of | localizedDate:'medium' }}</p>
             <div class="kpi-grid">
-              <article class="card"><h3>{{ 'Botellas en el ámbito' | t }}</h3><strong>{{ inv.total_bottles | number }}</strong></article>
-              <article class="card"><h3>{{ 'Referencias, incluido stock cero' | t }}</h3><strong>{{ inv.total_references | number }}</strong></article>
+              <article class="card"><h3>{{ 'Botellas en existencia' | t }}</h3><strong>{{ inv.total_bottles | number }}</strong></article>
+              <article class="card"><h3>{{ 'Referencias / etiquetas distintas' | t }}</h3><strong>{{ inv.total_references | number }}</strong><p>{{ 'Referencias, incluido stock cero' | t }}</p></article>
               <article class="card"><h3>{{ 'Valor conocido de compra' | t }}</h3><strong>{{ inv.estimated_total_value }} {{ inv.currency ?? '' }}</strong><p>{{ 'Precio de compra × existencias. No es valor de mercado.' | t }}</p><p *ngIf="!inv.currency">{{ 'Moneda no informada; no se presupone una moneda común.' | t }}</p></article>
             </div>
-            <p class="warning" *ngIf="inv.valuation_is_partial">{{ 'Valoración parcial: faltan precios de compra.' | t }} {{ 'Referencias sin precio' | t }}: {{ inv.references_without_price }} · {{ 'Botellas sin precio' | t }}: {{ inv.bottles_without_price }}</p>
+            <p class="warning" *ngIf="inv.valuation_is_partial || inv.bottles_without_price > 0">{{ 'Valoración parcial: faltan precios de compra.' | t }} {{ 'Referencias sin precio' | t }}: {{ inv.references_without_price }} · {{ 'Botellas sin precio' | t }}: {{ inv.bottles_without_price }}</p>
             <div class="two-columns">
               <article class="card" *ngFor="let dimension of [{title: 'Distribución por tipo', rows: inv.by_type}, {title: 'Distribución por país', rows: inv.by_country}]">
                 <h3>{{ dimension.title | t }}</h3>
@@ -41,6 +41,7 @@
                 <ul class="distribution"><li *ngFor="let row of dimension.rows"><span>{{ row.value ?? ('Dato no informado' | t) }}</span><span>{{ row.total_bottles }} {{ 'botellas' | t }} · {{ row.total_references }} {{ 'referencias' | t }}</span><meter [value]="row.total_bottles" [max]="inv.total_bottles || 1" [attr.aria-label]="row.value ?? ('Dato no informado' | t)"></meter></li></ul>
               </article>
             </div>
+            <p class="muted">{{ 'La distribución por cepa aún no está disponible en el backend; tipo de vino no equivale a cepa.' | t }}</p>
             <p class="warning" *ngIf="inv.distributions_truncated">{{ 'Distribuciones parciales: hasta 50 grupos por dimensión. Los totales incluyen todos los grupos.' | t }}</p>
             <article class="card coverage"><h3>{{ 'Cobertura de movimientos' | t }}</h3><p>{{ 'Solo salidas registradas; los ajustes absolutos y las importaciones no forman un historial completo de movimientos.' | t }}</p><p>{{ 'Referencias sin salidas registradas' | t }}: {{ inv.references_without_recorded_exits }}</p></article>
             <div class="two-columns">
@@ -68,13 +69,14 @@
           <ng-container *ngIf="history() as report">
             <p class="muted">{{ 'Rango aplicado' | t }}: {{ report.start | localizedDate:'medium' }} — {{ report.end | localizedDate:'medium' }}</p>
             <p class="notice">{{ 'Muestreo por eventos, variación y heartbeat. Promedios aritméticos de puntos guardados, no ponderados por tiempo; no indican estabilidad continua ni horas fuera de rango.' | t }}</p>
+            <p class="muted">{{ 'Modo de registro' | t }}: {{ (report.sampling_mode === 'events_deadband_heartbeat' ? 'Cambios relevantes, cruces de umbral y puntos de control periódicos' : 'Modo de registro no reconocido') | t }}</p>
             <div class="kpi-grid">
               <article class="card" *ngFor="let metric of [{title: 'Temperatura', stats: report.summary.temperature, unit: '°C'}, {title: 'Humedad', stats: report.summary.humidity, unit: '%'}]"><h3>{{ metric.title | t }}</h3><strong>{{ metric.stats.avg === null ? '—' : (metric.stats.avg | number:'1.0-2') }} {{ metric.unit }}</strong><p>{{ 'Promedio de puntos guardados' | t }}</p><p>{{ 'Mínimo / máximo' | t }}: {{ metric.stats.min ?? '—' }} / {{ metric.stats.max ?? '—' }} {{ metric.unit }}</p></article>
               <article class="card"><h3>{{ 'Cobertura del periodo' | t }}</h3><strong>{{ report.summary.total_points | number }}</strong><p>{{ 'Puntos históricos totales' | t }}</p><p>{{ 'Incidentes iniciados en el rango' | t }}: {{ report.summary.total_incidents }}</p></article>
             </div>
             <p class="warning" *ngIf="report.points_truncated || report.sensors_truncated || report.incidents_truncated">{{ 'Respuesta parcial. Gráficos: hasta 5.000 puntos; sensores: 100; incidentes activos: 20. Los agregados del servidor incluyen todos los datos correspondientes.' | t }}</p>
             <p *ngIf="!report.points.length">{{ 'Sin puntos guardados en este periodo; no implica ausencia de lecturas actuales.' | t }}</p>
-            <p class="muted">{{ 'Puntos discretos, sin interpolación. Cada gráfico conserva sensor y cava de origen; los límites históricos se consultan sobre cada punto. Ausencia de límites no significa condición segura.' | t }}</p>
+            <p class="muted">{{ 'Las líneas unen puntos guardados; no representan medición continua. Las líneas discontinuas muestran límites históricos conocidos, no los límites actuales.' | t }}</p>
             <article class="card chart-card" *ngFor="let group of series()">
               <h3>{{ 'Sensor' | t }} {{ group.deviceId }}</h3><p>{{ 'Cava de origen del histórico' | t }}: {{ cellarName(group.cellarId) ?? ('Origen no informado' | t) }}</p>
               <div class="two-columns"><app-environment-chart [points]="group.points" metric="temperature" [start]="report.start" [end]="report.end" /><app-environment-chart [points]="group.points" metric="humidity" [start]="report.start" [end]="report.end" /></div>
@@ -98,6 +100,19 @@
             <p *ngIf="!report.sensors.length">{{ 'Sin sensores actuales en este ámbito.' | t }}</p>
             <article class="card"><h3>{{ 'Incidentes activos actuales' | t }} <span class="count">{{ report.summary.active_incidents_count }}</span></h3><ul class="rotation"><li *ngFor="let incident of report.active_incidents"><p>{{ 'Sensor' | t }} {{ incident.device_id }} · {{ incident.metric }} · {{ incident.threshold_metric }}</p><p>{{ 'Lectura / límite' | t }}: {{ incident.actual_value ?? '—' }} / {{ incident.threshold_value ?? '—' }} · {{ incident.occurred_at | localizedDate:'medium' }}</p></li></ul><a routerLink="/alerts" [queryParams]="contextParams">{{ 'Consultar incidentes del espacio' | t }}</a></article>
           </ng-container>
+        </section>
+
+        <section class="card analysis-card" [attr.aria-label]="'Análisis de IA' | t" [attr.aria-busy]="analysisLoading()">
+          <h2>{{ 'Análisis de IA' | t }}</h2>
+          <p class="muted">{{ 'La IA consulta el mismo espacio o cava del dashboard. No modifica existencias ni sustituye los indicadores.' | t }}</p>
+          <p *ngIf="!access.hasFeature('sommelier_analysis')">{{ 'Tu plan o permiso no permite análisis de IA en este ámbito.' | t }}</p>
+          <ng-container *ngIf="access.hasFeature('sommelier_analysis')">
+            <label>{{ 'Consulta opcional para el análisis' | t }}<textarea [(ngModel)]="analysisQuestion" maxlength="2000" rows="3" [disabled]="analysisLoading()"></textarea></label>
+            <button type="button" (click)="analyze()" [disabled]="!scope || analysisLoading()">{{ (analysisLoading() ? 'Consultando IA…' : 'Analizar ámbito con IA') | t }}</button>
+          </ng-container>
+          <p role="status" *ngIf="analysisLoading()">{{ 'Consultando IA…' | t }}</p>
+          <p class="error" role="alert" *ngIf="analysisError()">{{ analysisError() | t }}</p>
+          <p class="analysis-result" role="status" *ngIf="analysis()">{{ analysis() }}</p>
         </section>
       </div>
     </main>

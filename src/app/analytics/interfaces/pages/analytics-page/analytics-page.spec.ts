@@ -15,6 +15,7 @@ import { InventoryFileDownloadService } from '../../../../inventory/interfaces/s
 import { ownerAccess } from '../../../../shared/testing/workspace.fixtures';
 import { LocalizedDatePipe, TranslatePipe } from '../../../../core/i18n/i18n.module';
 import { I18nService } from '../../../../core/i18n/i18n.service';
+import { AssistantService } from '../../../../assistant/assistant.service';
 
 @Component({ selector: 'app-header', template: '' })
 class HeaderStub { showWorkspaceSwitcher = input(false); isSidebarOpen = input(false); sidebarToggleRequested = output(); }
@@ -51,13 +52,16 @@ describe('Analytics page', () => {
   const api = { inventory: vi.fn(), history: vi.fn(), export: vi.fn() };
   const access = { can: vi.fn(), hasFeature: vi.fn() };
   const download = { download: vi.fn() };
+  const assistant = { chat: vi.fn() };
   beforeEach(async () => {
     selection = signal<WorkspaceSelection>({ space, cellar }); changes = new BehaviorSubject(selection());
     api.inventory.mockReset().mockReturnValue(of(response())); api.history.mockReset().mockReturnValue(of(history())); api.export.mockReset().mockReturnValue(new Subject());
     access.can.mockReset().mockReturnValue(true); access.hasFeature.mockReset().mockReturnValue(true); download.download.mockReset();
+    assistant.chat.mockReset().mockReturnValue(of({ reply: 'Análisis del ámbito' }));
     await TestBed.configureTestingModule({ imports: [AnalyticsPage], providers: [provideRouter([]),
       { provide: AnalyticsApiService, useValue: api }, { provide: WorkspaceAccessService, useValue: access },
       { provide: InventoryFileDownloadService, useValue: download },
+      { provide: AssistantService, useValue: assistant },
       { provide: WorkspaceContextService, useValue: { selection, selectionChanges: changes.asObservable(), cellars: signal([cellar]), loading: signal(false), error: signal(''), ensureLoaded: vi.fn() } },
     ] }).overrideComponent(AnalyticsPage, { remove: { imports: [HeaderComponent, SidebarComponent] }, add: { imports: [HeaderStub, SidebarStub, TranslatePipe, LocalizedDatePipe] } }).compileComponents();
     fixture = TestBed.createComponent(AnalyticsPage); page = fixture.componentInstance; fixture.detectChanges();
@@ -117,7 +121,7 @@ describe('Analytics page', () => {
     const result = new Subject<HttpResponse<Blob>>(); api.export.mockReturnValue(result);
     page.exportCsv(); page.exportCsv(); expect(api.export).toHaveBeenCalledTimes(1);
     const file = new HttpResponse({ body: new Blob(['csv']) }); result.next(file); result.complete();
-    expect(download.download).toHaveBeenCalledWith(file, 'vinevault-analytics.csv'); expect(page.exporting()).toBe(false);
+    expect(download.download).toHaveBeenCalledWith(expect.objectContaining({ body: file.body }), expect.stringMatching(/^vinevault-reporte-\d{4}-\d{2}-\d{2}\.csv$/)); expect(page.exporting()).toBe(false);
   });
   it('checks export capability inside the handler', () => {
     access.hasFeature.mockReturnValue(false); page.exportCsv(); expect(api.export).not.toHaveBeenCalled();
@@ -125,5 +129,27 @@ describe('Analytics page', () => {
   it('decodes oversized Blob errors without downloading an error file', async () => {
     api.export.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 413, error: new Blob(['{}']) })));
     page.exportCsv(); await fixture.whenStable(); expect(page.exportError()).toContain('demasiado grande'); expect(download.download).not.toHaveBeenCalled();
+  });
+  it('analyzes the exact dashboard scope and never starts AI automatically', () => {
+    expect(assistant.chat).not.toHaveBeenCalled();
+    page.analysisQuestion = ' Consulta '; page.analyze();
+    expect(assistant.chat).toHaveBeenLastCalledWith({ spaceId: 'space-1' }, 'SOMMELIER_ANALYSIS', 'Consulta', []);
+    expect(page.analysis()).toBe('Análisis del ámbito');
+    page.scopeMode = 'cellar'; page.refresh(); page.analyze();
+    expect(assistant.chat.mock.lastCall?.[0]).toEqual({ spaceId: 'space-1', cellarId: 'cellar-1' });
+  });
+  it('keeps metrics and CSV available on empty AI responses and quota failures', () => {
+    assistant.chat.mockReturnValue(of({ reply: ' ' })); page.analyze();
+    expect(page.analysisError()).toContain('no devolvió contenido');
+    assistant.chat.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 429 }))); page.analyze();
+    expect(page.analysisError()).toContain('cuota'); expect(page.analysisLoading()).toBe(false);
+    expect(page.inventory()).not.toBeNull(); expect(page.history()).not.toBeNull();
+  });
+  it('cancels AI on scope changes and denies requests without feature permission', () => {
+    const late = new Subject<{ reply: string }>(); assistant.chat.mockReturnValue(late);
+    page.analyze(); page.analyze(); expect(assistant.chat).toHaveBeenCalledTimes(1);
+    page.scopeMode = 'cellar'; page.refresh(); late.next({ reply: 'Old scope' });
+    expect(late.observed).toBe(false); expect(page.analysis()).toBe(''); expect(page.analysisLoading()).toBe(false);
+    access.hasFeature.mockReturnValue(false); page.analyze(); expect(assistant.chat).toHaveBeenCalledTimes(1);
   });
 });

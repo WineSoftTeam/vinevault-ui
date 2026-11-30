@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { API_CONFIG } from '../api.config';
+import { API_CONFIG, apiUrl } from '../api.config';
 import { I18nService } from '../core/i18n/i18n.service';
 
 export type AssistantMode = 'CHAT' | 'SOMMELIER_ANALYSIS';
@@ -23,7 +23,7 @@ export class AssistantService {
   private readonly i18n = inject(I18nService);
 
   chat(context: AssistantContext, mode: AssistantMode, message: string, history: readonly AssistantMessage[]): Observable<AssistantChatResponse> {
-    return this.http.post<AssistantChatResponse>(API_CONFIG.baseUrl + API_CONFIG.endpoints.assistantChat, {
+    return this.http.post<AssistantChatResponse>(apiUrl(API_CONFIG.endpoints.assistantChat), {
       space_id: context.spaceId,
       ...(context.cellarId ? { cellar_id: context.cellarId } : {}),
       mode, message: message.trim(),

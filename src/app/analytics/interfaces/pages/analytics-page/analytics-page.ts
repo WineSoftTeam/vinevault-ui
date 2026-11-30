@@ -13,6 +13,9 @@ import { InventoryFileDownloadService, inventoryExportError } from '../../../../
 import { AnalyticsApiService } from '../../../infrastructure/analytics-api.service';
 import { AnalyticsScope, EnvironmentalPoint, EnvironmentalReport, HistoryRange, InventoryAnalytics, customHistoryRange } from '../../../domain/analytics';
 import { EnvironmentChart } from '../../components/environment-chart';
+import { AssistantService } from '../../../../assistant/assistant.service';
+import { I18nService } from '../../../../core/i18n/i18n.service';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-analytics-page', standalone: true,
@@ -25,6 +28,8 @@ export class AnalyticsPage implements OnInit {
   readonly access = inject(WorkspaceAccessService);
   private readonly api = inject(AnalyticsApiService);
   private readonly download = inject(InventoryFileDownloadService);
+  private readonly assistant = inject(AssistantService);
+  private readonly i18n = inject(I18nService);
   private readonly destroyRef = inject(DestroyRef);
   readonly inventory = signal<InventoryAnalytics | null>(null);
   readonly history = signal<EnvironmentalReport | null>(null);
@@ -36,10 +41,15 @@ export class AnalyticsPage implements OnInit {
   readonly historyError = signal('');
   readonly exportError = signal('');
   readonly rangeError = signal('');
+  readonly analysisLoading = signal(false);
+  readonly analysis = signal('');
+  readonly analysisError = signal('');
+  analysisQuestion = '';
   readonly series = signal<{ key: string; deviceId: string; cellarId: string | null; points: EnvironmentalPoint[] }[]>([]);
   private inventoryRequest?: Subscription;
   private historyRequest?: Subscription;
   private exportRequest?: Subscription;
+  private analysisRequest?: Subscription;
   private generation = 0;
   isSidebarOpen = window.innerWidth > 768;
   scopeMode: 'space' | 'cellar' = 'space';
@@ -58,6 +68,8 @@ export class AnalyticsPage implements OnInit {
   private cancel(): void {
     this.generation++;
     this.inventoryRequest?.unsubscribe(); this.historyRequest?.unsubscribe(); this.exportRequest?.unsubscribe();
+    this.analysisRequest?.unsubscribe();
+    this.analysisLoading.set(false); this.analysis.set(''); this.analysisError.set(''); this.analysisQuestion = '';
     this.inventoryLoading.set(false); this.historyLoading.set(false); this.exporting.set(false);
   }
   get scope(): AnalyticsScope | null {
@@ -120,6 +132,37 @@ export class AnalyticsPage implements OnInit {
         tap(message => { if (generation === this.generation) this.exportError.set(message); }), ignoreElements(),
       )),
       finalize(() => this.exporting.set(false)),
-    ).subscribe(response => this.download.download(response, 'vinevault-analytics.csv'));
+    ).subscribe(response => this.download.download(response.clone({ headers: response.headers.delete('Content-Disposition') }),
+      `vinevault-reporte-${new Date().toISOString().slice(0, 10)}.csv`));
+  }
+
+  analyze(): void {
+    const scope = this.scope;
+    if (!scope || this.analysisLoading() || !this.access.hasFeature('sommelier_analysis')) return;
+    const generation = this.generation;
+    const message = this.analysisQuestion.trim() || this.i18n.t('Analiza el inventario y el estado ambiental de este ámbito. Indica datos insuficientes y prioriza acciones sin inventar información.');
+    if (message.length > 2000) return;
+    this.analysisLoading.set(true); this.analysis.set(''); this.analysisError.set('');
+    this.analysisRequest = this.assistant.chat(scope, 'SOMMELIER_ANALYSIS', message, []).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => this.analysisLoading.set(false)),
+    ).subscribe({
+      next: response => {
+        if (generation !== this.generation) return;
+        if (typeof response?.reply !== 'string' || !response.reply.trim()) {
+          this.analysisError.set('La IA no devolvió contenido. Los indicadores y el CSV siguen disponibles.');
+          return;
+        }
+        this.analysis.set(response.reply.trim());
+      },
+      error: error => {
+        if (generation !== this.generation) return;
+        const status = error instanceof HttpErrorResponse ? error.status : 0;
+        this.analysisError.set(status === 403
+          ? 'Tu plan o permiso no permite análisis de IA en este ámbito.'
+          : status === 429
+            ? 'La cuota de IA está temporalmente agotada. Puedes seguir consultando los indicadores.'
+            : 'La IA no está disponible. Los indicadores y el CSV siguen disponibles; inténtalo más tarde.');
+      },
+    });
   }
 }
