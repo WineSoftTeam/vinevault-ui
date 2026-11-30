@@ -14,6 +14,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Guard sensitive files and credential signatures
+        run: python scripts/security_check.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Use project npm version
+        run: npm install --global npm@11.13.0
+      - name: Audit locked production dependencies (high and critical are blocking)
+        run: |
+          mkdir -p test-results
+          npm audit --package-lock-only --omit=dev --audit-level=high --json > test-results/dependencies.json
+      - name: Upload dependency audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-dependency-audit
+          path: test-results/dependencies.json
+          if-no-files-found: warn
   build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -38,6 +64,15 @@ jobs:
       - name: Check translations
         run: npm run i18n:check
       - name: Run unit tests
-        run: npm run test:ci
+        run: |
+          mkdir -p test-results
+          npm run test:ci -- --reporters=junit --output-file=test-results/angular.xml
       - name: Build production bundle
         run: npm run build
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-results
+          path: test-results/angular.xml
+          if-no-files-found: warn

@@ -2,6 +2,12 @@
 
 ## Estado de cierre operacional
 
+Revisión pre-commit posterior **2026-11-30 UTC**: audit UI productivo repetido, **0 vulnerabilidades**, guard **0 hallazgos** y YAML válidos. Core conserva los 9 avisos pero su gate ya pasa con excepción **explícita y temporal**, autorizada en esta intervención hasta antes de **2026-12-14T00:00Z**, sin cubrir avisos nuevos. Ver sección 10 del cierre Core. Esta excepción no elimina riesgos ni aprueba producción; no se hace push en esta intervención. Los párrafos siguientes conservan el estado histórico anterior.
+
+Corrección de dependencias **2026-11-30 UTC, build final 17:49:30 UTC** (posterior a los resultados siguientes): framework/compiler **21.2.26**, CLI/build **21.2.31**, sin salto a Angular 22. `npm ci` y `npm ls` correctos; gate de producción **7→0 vulnerabilidades, exit 0**. **703 tests Angular (51.122 s wall npm)**, **7 scripts (0.960 s)** y build **34.503 s wall / 29.696 s compilador** correctos. Advertencia initial budget: **1.53 MB / 29.27 kB** sobre el aviso; no se relajó. Audit completo conserva **16 moderadas solo desarrollo**, cero altas/críticas; minimatch vía CLI requiere plan de actualización, npm propone CLI 22.3.0 major. No usar audit fix --force ni override incompatible. Core sigue bloqueado por 9 avisos, ver sección 9 del cierre Core. Sin commit/push/deploy.
+
+Actualización local anterior **2026-11-30 UTC**: JWT restringido y probado; instalación limpia `npm ci`, **703 tests Angular (72 archivos), 7 de scripts y build productivo correctos**. Wall npm: Angular **55.928 s**, scripts **1.156 s**, build **31.695 s** (compilador 26.416 s). Build avisaba exceso de initial budget de 11.17 kB sobre 1.50 MB. Seguridad entonces bloqueada por 4 vulnerabilidades altas productivas; estado superado por la corrección posterior descrita arriba. Resultados del árbol candidato sin commit nuevo, no de un SHA remoto. Ver sección 8 del informe Core para campos pendientes tras push.
+
 Comprobación 2026-11-30 UTC: Netlify `/`, `/analytics` y JS pasaron el smoke; el bundle apunta al origen HTTPS esperado de Core. Se repitieron 683 pruebas UI y 7 de scripts. La API pública GitHub reportó `protected=false` en `main`/`develop`; faltan promover commits locales, registrar SHA/IDs de deploy, aprobación y pruebas autenticadas en navegador real. **No declarar cierre final.** Evidencia consolidada en el repo `vinevault-core`, archivo `docs/operational-closeout-20261130.md`, con hallazgos Render, ensayo sintético de recuperación y checklist/tablero. No se certificó RPO/RTO productivo.
 
 ## CI y comprobaciones locales
@@ -17,7 +23,7 @@ No hay lint/ESLint ni e2e configurados; no se simula un paso de lint inexistente
 
 ### Deuda de dependencias
 
-La instalación limpia del lockfile existente reportó 48 hallazgos de auditoría (26 moderados, 18 altos y 4 críticos contando desarrollo). `npm audit --omit=dev` reportó 7 (3 moderados y 4 altos, asociados a Angular). Abrir una tarjeta para actualizar dependencias/lockfile, revisar aplicabilidad y repetir CI; no ejecutar `npm audit fix --force` a ciegas. El pipeline actual comprueba comportamiento/build, no garantiza ausencia de vulnerabilidades ni bloquea por estos hallazgos preexistentes.
+Evidencia histórica del 2026-11-30 UTC, anterior a este ajuste: instalación del lockfile reportó 48 hallazgos (26 moderados, 18 altos y 4 críticos contando desarrollo). Instalación previa a la corrección: **42 (20 moderados, 18 altos y 4 críticos)**; auditoría productiva **7 (3 moderados, 4 altos)**. **Después: producción 0; audit completo 16 moderadas**, derivadas de `GHSA-g3hv-75wg-m249` (minimatch), propagadas a 16 paquetes del tooling. La resolución nueva refresca dependencias dentro de rangos declarados; package-lock.json y npm ci fijan lo probado. El registro de vulnerabilidades puede cambiar sin cambiar el lockfile. El job `security` sigue bloqueando altos/críticos productivos; sin excepciones ni cambio de umbral.
 
 Reproducir en PowerShell (desde este repositorio):
 
@@ -37,6 +43,16 @@ Para compilar contra Core local, usar `API_BASE_URL=http://localhost:8000` sin `
 - `scripts/generate-env.mjs` genera `src/environments/environment.generated.ts`; nunca editarlo a mano. Si falta la URL o contiene credenciales/query/fragmento, falla antes de compilar y no imprime la URL suministrada.
 - En Netlify se exige HTTPS y se rechaza localhost. No guardar usuarios/contraseñas, JWT, `DATABASE_URL`, claves Gemini/DeepSeek ni tokens de Netlify en el código o las variables de build de Angular: todo el bundle es público.
 - `.env.example` documenta la variable, pero el generador no carga `.env`. Variables locales, certificados, credenciales, `.netlify/`, cachés y artefactos están ignorados.
+- El interceptor JWT solo añade el token al origen exacto configurado y rutas `/api/v1`, o rutas internas explícitas de API. No añade credenciales a terceros, rutas no API ni login/register/refresh; specs cubren origen, protocolo, puerto, URLs ambiguas y coincidencias falsas en query.
+
+## Política de calidad y trazabilidad — 2026-11-30 UTC
+
+- Todo PR requiere tarjeta real o `Mantenimiento interno: <justificación concreta>`; el revisor valida el vínculo y aceptación. La plantilla UI es simétrica a Core; no se acepta N/A vacío. Enlazar PR Core relacionado y promoción SHA/CI/deploy con fecha UTC.
+- Configurar como requeridos **UI CI / build-and-test** y **UI CI / security** (y sus equivalentes Core en aquel repo). Son jobs independientes. Cero tests fallidos/errores; scripts, i18n y build deben pasar. CI publica JUnit `test-results/angular.xml`; no existe lint dedicado ni e2e y no se declara lo contrario.
+- Mínimo funcional: regresiones de caminos válidos y rechazos/fallos afectados, suite completa y build. No hay porcentaje de cobertura medido/acordado: un umbral numérico necesita instrumentación y aprobación, no una cifra inventada.
+- `python scripts/security_check.py` (Python 3.11, solo stdlib) bloquea archivos sensibles y firmas básicas de tokens/llaves/JWT en archivos rastreados y nuevos no ignorados. No muestra el secreto ni analiza todo el historial. Complementar con secret scanning y revisión; `.gitignore` solo no basta.
+- `npm audit --package-lock-only --omit=dev --audit-level=high` es bloqueante, publica JSON como artefacto y no requiere instalar dependencias para consultar el lockfile. Fallos de red/auditoría también bloquean. La deuda de desarrollo debe revisarse aparte con `npm audit`; no está exenta de riesgo por no entrar en este gate productivo.
+- La política es local y está implementada en los workflows; las reglas administrativas, aprobación y vínculo real al tablero siguen siendo externos. Netlify repite `verify`, pero no sustituye el job de seguridad requerido en GitHub.
 
 ## Despliegue en Netlify
 
