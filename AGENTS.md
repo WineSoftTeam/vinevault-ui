@@ -12,7 +12,7 @@
 ## Environment and deployment
 
 - Development uses `src/environments/environment.ts` and defaults to Core at `http://localhost:8000`; setting `API_BASE_URL` does not change `npm start`.
-- Production replaces that file with `src/environments/environment.generated.ts`. Set `API_BASE_URL` in the build process environment; `scripts/generate-env.mjs` otherwise falls back to `http://localhost:8000` and does not load `.env` files.
+- Production replaces that file with `src/environments/environment.generated.ts`. Set `API_BASE_URL` in the build process environment; `scripts/generate-env.mjs` rejects missing or credential-bearing URLs and does not load `.env` files. Netlify requires a non-loopback HTTPS origin (optionally ending in `/api/v1`).
 - Do not hand-edit `environment.generated.ts`; change the generator or its input. Route API base URLs through `src/app/api.config.ts` (`API_CONFIG`) rather than hard-coding hosts in features.
 - Netlify publishes `dist/vinevault-ui/browser`, not the parent `dist` directory, and rewrites client routes to `index.html` (`netlify.toml`).
 

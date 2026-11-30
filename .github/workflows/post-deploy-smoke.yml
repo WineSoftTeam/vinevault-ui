@@ -1,0 +1,26 @@
+name: UI post-deploy smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      frontend_url:
+        description: "Netlify HTTPS origin (no trailing path or credentials)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify published frontend
+        env:
+          FRONTEND_URL: ${{ inputs.frontend_url }}
+        run: node scripts/smoke-check.mjs

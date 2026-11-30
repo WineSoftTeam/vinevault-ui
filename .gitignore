@@ -18,6 +18,10 @@ yarn-error.log
 *.pem
 *.key
 credentials*.json
+.netlify/
+.secrets/
+*.p12
+*.pfx
 
 # IDEs and editors
 .idea/
